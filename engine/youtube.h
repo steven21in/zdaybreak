@@ -1,6 +1,8 @@
-/* What runs in YouTube's pages before their own scripts (guard.c puts it there).
+/* What runs in YouTube's pages before their own scripts (guard.c puts it there): `youtube` in
+ * all of them, for videos that play smoothly, and `youtube_ads` only if the person has turned
+ * on that YouTube's video ads are skipped (it is off at first). Neither may contain comments.
  *
- * It has the player leave out what this processor can't decode in time without help from
+ * `youtube` has the player leave out what this processor can't decode in time without help from
  * the graphics chip: 1080p at 30 pictures a second in VP9 takes about half a core, but twice
  * as many pictures, more points, or AV1 (made for processors with AVX2) too much. Small AV1
  * stays, for a video that has nothing else.
@@ -10,9 +12,7 @@
  *
  * And it tells the log when a video stops or goes on, and why (no names or addresses): also
  * when YouTube's player gives up by itself, with how far it was, the size of the last answers
- * from the video servers (tiny ones: they hold the video back).
- *
- * It must not contain comments. */
+ * from the video servers (tiny ones: they hold the video back). */
 #define SCRIPT(...) #__VA_ARGS__
 static const char youtube[] = SCRIPT(
 (() => {
@@ -84,5 +84,50 @@ static const char youtube[] = SCRIPT(
             + ', ' + v.getVideoPlaybackQuality().droppedVideoFrames + ' of ' + v.getVideoPlaybackQuality().totalVideoFrames + ' dropped, error ' + (v.error ? v.error.code : 0)
             + ', online ' + navigator.onLine + (document.querySelector('#cinematics canvas') ? ', glow left out' : ''));
     }, 1000);
+})()
+);
+
+/* YouTube sends its video ads from the same servers as the videos, so no address tells them
+ * apart: they are taken out of the player's instructions instead. An ad that gets through all
+ * the same is skipped to its end, so that the player never waits on one.
+ *
+ * It may be put in twice (guard.c), and works once.
+ *
+ * A page that Chromium kept in memory and brings back (Back) loads again, because this may
+ * have been turned off since. */
+static const char youtube_ads[] = SCRIPT(
+(() => {
+    if (!/(^|\\.)youtube(-nocookie)?\\.com$/.test(location.hostname)) return;
+    const had = Object.getOwnPropertyDescriptor(window, 'ytInitialPlayerResponse');
+    if (had && had.get) return;
+    addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+    const wrap = (o, name, f) => {
+        if (o && o[name]) o[name] = new Proxy(o[name], { apply: f });
+    };
+    const ads = ['adPlacements', 'adSlots', 'playerAds', 'adBreakHeartbeatParams'];
+    const clean = o => {
+        for (const r of Array.isArray(o) ? o : [o])
+            for (const p of [r, r && r.playerResponse])
+                if (p && typeof p === 'object')
+                    for (const k of ads)
+                        if (k in p) delete p[k];
+        return o;
+    };
+    wrap(JSON, 'parse', (f, s, a) => clean(Reflect.apply(f, s, a)));
+    wrap(Response.prototype, 'json', (f, s, a) => Reflect.apply(f, s, a).then(clean));
+    let first;
+    Object.defineProperty(window, 'ytInitialPlayerResponse', {
+        configurable: true, enumerable: true, get: () => first, set: v => { first = clean(v); }
+    });
+
+    setInterval(() => {
+        const p = document.querySelector('.html5-video-player.ad-showing');
+        if (!p) return;
+        const v = p.querySelector('video');
+        if (v && v.duration > 0 && isFinite(v.duration) && v.currentTime < v.duration - 0.1) v.currentTime = v.duration;
+        const b = p.querySelector('[class*="ytp-ad-skip-button"], [class*="ytp-skip-ad-button"]');
+        if (b) b.click();
+    }, 300);
 })()
 );

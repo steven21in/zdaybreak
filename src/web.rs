@@ -124,6 +124,8 @@ pub struct Web {
     /// The rules the engine was told, by site (their zoom left out).
     /// True: only for the private tabs' store.
     told: BTreeMap<String, (Site, bool)>,
+    /// The engine was told to skip YouTube's ads (it doesn't until then).
+    skips: bool,
     /// The engine has a store for private tabs.
     private: bool,
     /// Pages the engine closed to save memory: title, and how far they were scrolled.
@@ -134,7 +136,7 @@ pub struct Web {
 
 impl Default for Web {
     fn default() -> Self {
-        Web { engine: Engine::Starting, pictures: [None; 2], pages: BTreeMap::new(), out: Vec::new(), places: [None; 2], fresh: Vec::new(), notes: Vec::new(), focus: None, on: None, fingers: Vec::new(), mouse: false, over: None, keep: Vec::new(), start: true, blocked: 0, told: BTreeMap::new(), private: false, naps: BTreeMap::new(), again: false }
+        Web { engine: Engine::Starting, pictures: [None; 2], pages: BTreeMap::new(), out: Vec::new(), places: [None; 2], fresh: Vec::new(), notes: Vec::new(), focus: None, on: None, fingers: Vec::new(), mouse: false, over: None, keep: Vec::new(), start: true, blocked: 0, told: BTreeMap::new(), skips: false, private: false, naps: BTreeMap::new(), again: false }
     }
 }
 
@@ -186,6 +188,7 @@ impl Ui {
         self.web.notes.clear();
         self.web.fresh.clear();
         self.web.told.clear();
+        self.web.skips = false;
         self.web.private = false;
         self.loads.stop_all();
         (self.web.focus, self.web.on) = (None, None);
@@ -301,6 +304,16 @@ impl Ui {
         }
     }
 
+    /// Open YouTube's pages from the start, so that none goes on by the other rule for its ads.
+    pub(crate) fn renew_youtube(&mut self) {
+        for t in self.model.tabs.iter_mut().filter(|t| crate::model::is_youtube(t.url())) {
+            if self.web.pages.remove(&t.key).is_some() {
+                self.web.out.push(format!("close {}", t.key));
+                t.key = crate::model::new_key();
+            }
+        }
+    }
+
     /// Open the address that isn't encrypted after all, now and later.
     pub(crate) fn open_insecure(&mut self) {
         let k = self.model.tab().key;
@@ -353,6 +366,10 @@ impl Ui {
         let open: Vec<u32> = self.model.tabs.iter().filter(|t| t.trail.iter().any(|u| is_web(u))).map(|t| t.key).collect();
         let hosts: Vec<String> = self.web.places.iter().flatten().filter_map(|v| self.model.tabs.iter().find(|t| t.key == v.0)).map(|t| host(t.url()).to_string()).collect();
         self.follow_rules(&hosts);
+        if self.web.skips != self.model.skip_ads {
+            self.web.skips = self.model.skip_ads;
+            self.web.out.push(format!("skipads {}", self.model.skip_ads as u8));
+        }
         let front = self.model.tab().key;
         let saving: Vec<u32> = self.loads.running().map(|l| l.key).collect();
         let private = self.model.tabs.iter().any(|t| t.private);
@@ -1289,6 +1306,35 @@ pub(crate) mod tests {
         ui.act(Act::Set(Set::Zoom(10)));
         let k = ui.model.tab().key;
         assert_eq!(draw(&mut ui, &mut px), [format!("zoom {k} 110")]);
+    }
+
+    #[test]
+    fn youtubes_ads_are_skipped_only_once_that_is_turned_on() {
+        let (mut ui, _) = start();
+        let mut px = Vec::new();
+        ui.model.go("https://www.youtube.com/watch?v=1");
+        let k = ui.model.tab().key;
+        assert!(!draw(&mut ui, &mut px).iter().any(|m| m.starts_with("skipads")), "off at first");
+        ui.act(Act::Set(Set::SkipAds));
+        let (m, now) = (draw(&mut ui, &mut px), ui.model.tab().key);
+        assert_eq!(m[..3], [format!("close {k}"), "skipads 1".to_string(), format!("new {now} https://www.youtube.com/watch?v=1")]);
+        assert!(draw(&mut ui, &mut px).is_empty(), "told once");
+        // A changed rule opens the page anew: its first page was told to skip them.
+        ui.act(Act::Set(Set::Level(0)));
+        assert_eq!(draw(&mut ui, &mut px)[0], format!("close {now}"));
+        // An engine that starts again is told again.
+        ui.engine_gone(Engine::Starting);
+        ui.engine_says("ready");
+        assert!(draw(&mut ui, &mut px).contains(&"skipads 1".to_string()));
+        // Off again, also for a page in the background; other sites' pages stay as they are.
+        let k = ui.model.tab().key;
+        ui.model.open("https://notyoutube.com/");
+        ui.redraw();
+        let other = ui.model.tab().key;
+        draw(&mut ui, &mut px);
+        ui.act(Act::Set(Set::SkipAds));
+        assert_eq!(draw(&mut ui, &mut px), [format!("close {k}"), "skipads 0".to_string()]);
+        assert_eq!(ui.model.tab().key, other);
     }
 
     #[test]

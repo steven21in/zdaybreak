@@ -35,10 +35,6 @@ typedef struct Tab {
     int last_message;       /* closes when Chromium has answered this */
     ULONGLONG hidden;       /* since when (ms) */
     int scroll, scroll_to;  /* how far the page is scrolled, and is to be once it's there */
-    /* The script for YouTube's pages (2: not there yet), its number at Chromium,
-     * and the message whose answer brings that. */
-    int adless, adless_asked;
-    char adless_id[40];
     int side_asked; /* the message that asks if a page has a use for a sideways finger */
     /* The mouse: its button is held, and the last press (a second one soon after, near it, is
      * a double click). */
@@ -52,6 +48,10 @@ typedef struct Tab {
     size_t chosen_size;
     int secret; /* a private tab */
     int reading; /* its article shows alone (reader.c) */
+    /* The script that skips YouTube's ads is in, its number at Chromium, and the message whose
+     * answer brings that. */
+    int adless, adless_asked;
+    char adless_id[40];
     char words[200], *seek; /* looked for: the page is to be scrolled there */
     /* Someone signs in (login.c): with what, where and when; or only their name so far. */
     char *login_name, *login_secret, login_site[300], login_named[300];
@@ -113,6 +113,14 @@ void guard_lists(const char *dir);
 void guard_start(void);
 /* The person's rules for a site: "HOST LEVEL SCRIPTS SECURE DARK CAMERA FORGET". */
 void guard_rules(const char *text);
+/* Skip YouTube's video ads in pages that open from now on (the person's choice: not at first). */
+void guard_skip_ads(int on);
+/* What the process of a new tab that opens `url` is told. */
+struct _cef_dictionary_value_t *guard_extra(const char *url);
+void CEF_CALLBACK guard_tab_begins(cef_render_process_handler_t *s, cef_browser_t *b, struct _cef_dictionary_value_t *extra);
+void CEF_CALLBACK guard_tab_ends(cef_render_process_handler_t *s, cef_browser_t *b);
+/* In a page's process, before any script of the page: put ours in, if it is YouTube's. */
+void guard_page_begins(cef_browser_t *b, cef_frame_t *f, struct _cef_v8_context_t *c);
 /* Scroll the page to the place found, (x, y) in it and h high. */
 void guard_seek(Tab *t, int x, int y, int h);
 /* The same rules, and the settings all pages have, for the private tabs' store. */
