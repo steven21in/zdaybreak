@@ -1,0 +1,8 @@
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.x86_64-pc-windows-msvc]
+# No Visual Studio needed (as apps/hello-win): Rust's own LLD links it, and the imports
+# come from #[link(kind = "raw-dylib")].
+linker = "rust-lld"
+rustflags = ["-C", "linker-flavor=lld-link", "-C", "link-arg=/ENTRY:start", "-C", "link-arg=/SUBSYSTEM:WINDOWS", "-C", "link-arg=/NODEFAULTLIB"]

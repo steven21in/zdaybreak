@@ -1,0 +1,22 @@
+[package]
+name = "lzadblock"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Brave's ad blocker (MPL-2.0). Without `single-thread`: Chromium asks from several threads.
+adblock = { version = "=0.14.0", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[workspace]

@@ -1,0 +1,94 @@
+Daybreak
+========
+
+The web browser of Zarus OS. Licensed under the Apache License, Version 2.0, see LICENSE,
+except for what is named here.
+
+engine/adblock is under the Mozilla Public License 2.0 (https://mozilla.org/MPL/2.0/). It is
+built on Brave's ad blocker (https://github.com/brave/adblock-rust, same licence), unchanged.
+Daybreak isn't made or endorsed by Brave, and has no right to Brave's name or logo.
+
+engine/reader/Readability.js is Mozilla's Readability 0.6.0 (https://github.com/mozilla/readability),
+Copyright (c) 2010 Arc90 Inc, Apache License 2.0, see engine/reader/LICENSE.md.
+
+Not in this repository, fetched when it is built or installed:
+
+  Chromium Embedded Framework (https://github.com/chromiumembedded/cef), which contains
+                  Chromium: BSD licences, texts in the LICENSE.txt of its packages.
+                  The engine program is built with its headers:
+                  Copyright (c) 2026 Marshall A. Greenblatt. All rights reserved.
+                  BSD 3-Clause License (below)
+  EasyList, EasyPrivacy
+                  the lists of what is blocked, by the EasyList authors
+                  (https://easylist.to), CC BY-SA 3.0
+
+It contains cut-down copies of these typefaces, all under the SIL Open Font
+License 1.1:
+
+  Inter           Copyright (C) The Inter Project Authors (https://github.com/rsms/inter),
+                  licence in fonts/LICENSE.txt
+  Figtree, Space Grotesk, Nunito, "Serif" (made from Source Serif 4) and "Soft" (made
+  from Quicksand)  used by the tests only; copyright lines and licences beside
+                  them in shared/fonts
+
+The word list for suggestions (shared/assets/words.bin, used by the tests here) is made from
+SCOWL and SymSpell's frequency lists: copyright lines and licences in
+shared/assets/words-LICENSE.txt.
+
+How word suggestions and corrections behave (shared/apps/words) follows ideas
+of Android's LatinIME keyboard, Copyright (C) The Android Open Source Project;
+the code is our own.
+
+The browser program also contains these Rust libraries from crates.io, unchanged:
+
+  fontdue, hashbrown, ttf-parser, allocator-api2, equivalent, linked_list_allocator
+                       used under the Apache License 2.0
+                       (https://www.apache.org/licenses/LICENSE-2.0)
+  foldhash             Copyright (c) 2024 Orson Peters, zlib License (https://zlib.net/zlib_license.html)
+  core_maths           Copyright (c) 2024 Robert Bastian, MIT License (below)
+  libm                 Copyright (c) 2018 Jorge Aparicio; parts from musl, (c) 2005-2020 Rich Felker, et al.,
+                       MIT License (below)
+
+And adblock.dll, beside Brave's ad blocker:
+
+  the icu_* libraries, litemap, potential_utf, tinystr, writeable, yoke, zerofrom, zerotrie,
+  zerovec and their -derive parts
+                       Copyright (c) 2020-2024 Unicode, Inc., Unicode License v3
+                       (https://www.unicode.org/license.txt)
+  aho-corasick, memchr Copyright (c) 2015 Andrew Gallant, MIT License (below)
+  seahash              by ticki and Tom Almeida, MIT License (below)
+  synstructure         Copyright 2016 Nika Layzell, MIT License (below)
+  zmij                 by David Tolnay, MIT License (below)
+  regex, serde, idna, psl, flatbuffers and the other small ones
+                       used under the Apache License 2.0
+
+  BSD License: Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+  1. Redistributions of source code must retain the above copyright notice, this list of
+     conditions and the following disclaimer.
+  2. Redistributions in binary form must reproduce the above copyright notice, this list of
+     conditions and the following disclaimer in the documentation and/or other materials
+     provided with the distribution.
+  3. (3-Clause) Neither the name of the copyright holder nor the names of its contributors
+     may be used to endorse or promote products derived from this software without specific
+     prior written permission.
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS
+  OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+  COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+  EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+  HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+  TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+  EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+MIT License:
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this
+software and associated documentation files (the "Software"), to deal in the Software
+without restriction, including without limitation the rights to use, copy, modify,
+merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following
+conditions: The above copyright notice and this permission notice (including the next
+paragraph) shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
