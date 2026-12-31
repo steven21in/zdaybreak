@@ -10,15 +10,18 @@
 
 extern crate alloc;
 
+#[path = "../shared/apps/common/src/browser_name.rs"]
 mod name;
 pub use name::NAME;
 
 mod blocked;
 pub mod bookmarks;
+#[path = "../shared/apps/common/src/canvas.rs"]
 pub mod canvas;
 mod clock;
 pub mod keys;
 pub mod loads;
+#[path = "../shared/apps/common/src/look.rs"]
 pub mod look;
 // The text box every part of Zarus OS uses.
 #[path = "../shared/src/field.rs"]

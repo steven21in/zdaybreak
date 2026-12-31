@@ -543,7 +543,7 @@ mod tests {
     fn a_themes_font_is_as_large_as_inter() {
         let x = |f: &fontdue::Font, size: f32| f.metrics('x', size).height as i32;
         let inter = fontdue::Font::from_bytes(include_bytes!("../fonts/inter-regular.otf") as &[u8], fontdue::FontSettings::default()).unwrap();
-        for file in [&include_bytes!("../shared/fonts/nunito/nunito.bin")[..], include_bytes!("../shared/fonts/serif/serif.bin"), include_bytes!("../shared/fonts/soft/soft.bin"), include_bytes!("../shared/fonts/figtree/figtree.bin"), include_bytes!("../shared/fonts/grotesk/grotesk.bin")] {
+        for file in [&include_bytes!("../../../fonts/nunito/nunito.bin")[..], include_bytes!("../../../fonts/serif/serif.bin"), include_bytes!("../../../fonts/soft/soft.bin"), include_bytes!("../../../fonts/figtree/figtree.bin"), include_bytes!("../../../fonts/grotesk/grotesk.bin")] {
             let (faces, scale) = lent_faces(lent(file).as_ptr()).unwrap();
             for f in &faces {
                 assert!("aZ0é…č".chars().all(|c| f.lookup_glyph_index(c) != 0));

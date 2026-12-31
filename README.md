@@ -11,6 +11,10 @@ The web browser of Zarus OS, a from-scratch operating system in Rust for the Mic
 - **Bookmarks, history, downloads**, find in page, saved names and passwords, and a reading view
 - **Yours to arrange:** tabs on top or at the side, colours, light or dark
 
+**Doesn't play:** H.264 video, AAC sound and many live streams, in zStore's version too. Both formats
+are patented in some countries, and the ready-made Chromium it uses comes without them. Most of
+YouTube's videos play, as VP9 or AV1.
+
 Daybreak isn't made or endorsed by Brave, Google or Mozilla.
 
 ## What you can do with it
@@ -27,7 +31,8 @@ On any PC you can build both and run the window's tests, which cover everything 
 
 You need [rustup](https://rustup.rs), which fetches the right Rust by itself. No Visual Studio.
 
-The engine is built on Linux, into `bin/`. It needs mingw-w64, curl and unzip, and downloads
+The engine is built on Linux, into `bin/`. It needs mingw-w64 (Ubuntu 24.04's
+fits; 26.04's doesn't), curl and unzip, and downloads
 Chromium's headers (CEF) from nuget.org:
 
     rustup target add x86_64-pc-windows-gnu
