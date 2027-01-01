@@ -3,6 +3,8 @@
  *
  * - Every request of every page is compared with the ad lists (adblock/, Brave's library)
  *   before Chromium sends it. ADBLOCK.TXT beside the program holds the lists.
+ * - YouTube's own video ads can't be told by their address: youtube.h takes them out in the page,
+ *   if the person has turned that on.
  * - A site's rules: blocking off, on or strict (strict also turns JavaScript's optimising
  *   compilers off there, a common way in for attacks), scripts, encrypted pages only, dark
  *   pages, camera and microphone, and whether to forget the site when its last tab closes.
@@ -16,6 +18,7 @@
 #include "engine.h"
 #include "youtube.h"
 #include "include/capi/cef_cookie_capi.h"
+#include "include/capi/cef_v8_capi.h"
 #include "include/capi/cef_devtools_message_observer_capi.h"
 #include "include/capi/cef_values_capi.h"
 
@@ -184,16 +187,101 @@ static int devtools(Tab *t, const char *method, const char *key, const char *tex
     return r;
 }
 
-/* Have the script for YouTube run in the tab's pages from the next one on. */
+static int skip_ads;
+
+/* Have the script that skips YouTube's ads run in the tab's pages from the next one on, or not
+ * any more. */
 static void adless(Tab *t, int on)
 {
     if (t->adless == on)
         return;
     t->adless = on;
-    if (*t->adless_id)
+    if (on && !t->adless_asked)
+        t->adless_asked = devtools(t, "Page.addScriptToEvaluateOnNewDocument", "source", youtube_ads);
+    if (!on && *t->adless_id) { /* (Without its number yet: once that comes, in `answered`.) */
         devtools(t, "Page.removeScriptToEvaluateOnNewDocument", "identifier", t->adless_id);
-    *t->adless_id = 0;
-    t->adless_asked = devtools(t, "Page.addScriptToEvaluateOnNewDocument", "source", youtube);
+        *t->adless_id = 0;
+        t->adless_asked = 0;
+    }
+}
+
+void guard_skip_ads(int on)
+{
+    /* (Once a tab goes to YouTube, the rule for that site counts too: guard_page.) */
+    skip_ads = on;
+    for (Tab *t = tabs; t; t = t->next)
+        if (t->host)
+            adless(t, on);
+}
+
+/* What is put in while a tab opens its first page comes too late for that page: its process
+ * is told as it is made. */
+cef_dictionary_value_t *guard_extra(const char *url)
+{
+    char h[HOST];
+    host_of(url, h);
+    if (!skip_ads || !strstr(h, "youtube") || rule_for(url).level < 1)
+        return NULL;
+    cef_dictionary_value_t *d = cef_dictionary_value_create();
+    cef_string_t k = wide("skipads");
+    d->set_bool(d, &k, 1);
+    cef_string_clear(&k);
+    return d;
+}
+
+/* In a page's process: the tabs whose first page is to skip ads. */
+static int firsts[64];
+
+void CEF_CALLBACK guard_tab_begins(cef_render_process_handler_t *s, cef_browser_t *b, cef_dictionary_value_t *extra)
+{
+    cef_string_t k = wide("skipads");
+    (void)s;
+    if (extra && extra->get_bool(extra, &k))
+        for (size_t i = 0; i < sizeof firsts / sizeof *firsts; i++)
+            if (!firsts[i]) {
+                firsts[i] = b->get_identifier(b);
+                break;
+            }
+    cef_string_clear(&k);
+    DROP(extra);
+    DROP(b);
+}
+
+void CEF_CALLBACK guard_tab_ends(cef_render_process_handler_t *s, cef_browser_t *b)
+{
+    (void)s;
+    for (size_t i = 0; i < sizeof firsts / sizeof *firsts; i++)
+        if (firsts[i] == b->get_identifier(b))
+            firsts[i] = 0;
+    DROP(b);
+}
+
+/* Run a script in the page. */
+static int put(cef_v8_context_t *c, const char *js)
+{
+    int yes = 0;
+    cef_string_t none = { 0 }, code = wide(js);
+    cef_v8_value_t *r = NULL;
+    cef_v8_exception_t *e = NULL;
+    if (c->eval(c, &code, &none, 0, &r, &e) && r && r->is_bool(r))
+        yes = r->get_bool_value(r);
+    cef_string_clear(&code);
+    DROP(r);
+    DROP(e);
+    return yes;
+}
+
+void guard_page_begins(cef_browser_t *b, cef_frame_t *f, cef_v8_context_t *c)
+{
+    char h[HOST], *u = utf8_of(f->get_url(f));
+    host_of(u, h);
+    free(u);
+    if (!strstr(h, "youtube"))
+        return;
+    put(c, youtube);
+    for (size_t i = 0; f->is_main(f) && i < sizeof firsts / sizeof *firsts; i++)
+        if (firsts[i] && firsts[i] == b->get_identifier(b) && put(c, "history.length < 2"))
+            put(c, youtube_ads);
 }
 
 /* Run a script in the page. Returns the message whose answer brings what it returned. */
@@ -384,10 +472,8 @@ int guard_page(Tab *t, const cef_string_t *url)
     char *u = utf8(url);
     Rule r = rule_for(u);
     int no = !strncmp(u, "http://", 7) && r.secure;
-    char h[HOST];
-    host_of(u, h);
-    if (strstr(h, "youtube"))
-        adless(t, r.level > 0);
+    if (strstr(r.host, "youtube"))
+        adless(t, skip_ads && r.level > 0);
     if (no)
         tell(url, "insecure %u ", t->key);
     free(u);
@@ -790,6 +876,10 @@ static void CEF_CALLBACK answered(cef_dev_tools_message_observer_t *s, cef_brows
         char r[80];
         snprintf(r, sizeof r, "%.*s", (int)n, (const char *)result);
         sscanf(r, "{\"identifier\":\"%39[^\"]", t->adless_id);
+        if (!t->adless) { /* Turned off in the meantime. */
+            t->adless = 1;
+            adless(t, 0);
+        }
     }
     if (t && t->side_asked && message == t->side_asked) { /* {"result":{"type":"boolean","value":true}} */
         char r[120];
@@ -894,8 +984,7 @@ void guard_opened(Tab *t)
 {
     t->hears = t->host->add_dev_tools_message_observer(t->host, &answers);
     devtools(t, "Page.enable", NULL, NULL); /* (Without it scripts aren't put in.) */
-    t->adless = 2;
-    adless(t, 1);
+    adless(t, skip_ads);
     Count *c = calloc(1, sizeof *c);
     if (!c)
         return;

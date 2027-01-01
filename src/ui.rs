@@ -142,6 +142,7 @@ pub enum Set {
     Engine,
     Swipe,
     Tell,
+    SkipAds,
     Button(u8),
     Bar,
     Level(u8),
@@ -1520,12 +1521,18 @@ impl Ui {
             Set::Engine => m.engine = (m.engine + 1) % model::ENGINES.len() as u8,
             Set::Swipe => m.swipe ^= true,
             Set::Tell => m.tell ^= true,
+            Set::SkipAds => {
+                m.skip_ads ^= true;
+                self.renew_youtube();
+            }
             Set::Bar => m.bar ^= true,
             Set::Button(b) => m.buttons ^= 1 << b,
             Set::Level(n) => {
                 let was = m.site(&url).level;
                 m.change_site(&url, |s| s.level = n);
-                self.rules_changed((was == 2) != (n == 2));
+                // (A tab that opened on YouTube keeps skipping its ads through a reload.)
+                let skips = m.skip_ads && model::is_youtube(&url);
+                self.rules_changed((was == 2) != (n == 2) || skips);
             }
             Set::Scripts => {
                 m.change_site(&url, |s| s.scripts ^= true);

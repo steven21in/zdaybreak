@@ -1065,7 +1065,7 @@ static void open_tab(unsigned key, const char *url, int private)
     opening = key;
     if (store) /* (The call takes it.) */
         store->base.base.add_ref(&store->base.base);
-    cef_browser_t *b = cef_browser_host_create_browser_sync(&wi, &client, &u, &bs, NULL, store);
+    cef_browser_t *b = cef_browser_host_create_browser_sync(&wi, &client, &u, &bs, guard_extra(url), store);
     cef_string_clear(&u);
     if (!t->browser) {
         log_line("a tab couldn't be opened");
@@ -1228,6 +1228,10 @@ static void obey(char *m)
     if (sscanf(m, "%15s %u%n", name, &k, &at) < 2)
         return;
     char *rest = m + at + (m[at] == ' ');
+    if (!strcmp(name, "skipads")) {
+        guard_skip_ads(k != 0);
+        return;
+    }
     if (!strcmp(name, "answer")) {
         int yes = 0;
         at = 0;
@@ -1529,6 +1533,8 @@ int WINAPI WinMain(HINSTANCE self, HINSTANCE before, LPSTR line, int how)
     renderer.on_focused_node_changed = focus_moved;
     renderer.on_process_message_received = reader_do;
     renderer.on_context_created = login_watch;
+    renderer.on_browser_created = guard_tab_begins;
+    renderer.on_browser_destroyed = guard_tab_ends;
     app.on_before_command_line_processing = options;
     app.get_render_process_handler = give_renderer;
     int code = cef_execute_process(&args, &app, NULL);

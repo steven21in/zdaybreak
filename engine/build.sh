@@ -22,6 +22,8 @@ fi
 # have, and the DLL reads the wrong memory unless it is loaded at its preferred address.)
 M=x86_64-w64-mingw32-gcc
 LIBS="-Clink-arg=-L$(rustc --print sysroot)/lib/rustlib/x86_64-pc-windows-gnu/lib/self-contained -Clink-arg=-L$(dirname "$($M -print-libgcc-file-name)") -Clink-arg=-L$(dirname "$($M -print-file-name=libmingw32.a)")"
+# (Without the folders of the computer that builds it.)
+LIBS="$LIBS --remap-path-prefix=$(cd ../.. && pwd)=/zarus --remap-path-prefix=$HOME=/home"
 (cd adblock && CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=rust-lld RUSTFLAGS="-Clinker-flavor=ld.lld -Clink-self-contained=yes $LIBS" \
     cargo build --release --locked --target x86_64-pc-windows-gnu --target-dir target)
 cp adblock/target/x86_64-pc-windows-gnu/release/lzadblock.dll ../bin/adblock.dll

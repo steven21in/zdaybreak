@@ -70,6 +70,7 @@ static int CEF_CALLBACK say(cef_v8_handler_t *s, const cef_string_t *name, cef_v
 void CEF_CALLBACK login_watch(cef_render_process_handler_t *s, cef_browser_t *b, cef_frame_t *f, cef_v8_context_t *c)
 {
     (void)s;
+    guard_page_begins(b, f, c);
     if (f->is_main(f)) {
         if (!hears.execute) {
             OURS(hears);

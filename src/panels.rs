@@ -164,14 +164,26 @@ impl Ui {
         let shown = format!("{} shown", self.model.buttons.count_ones());
         let engine = ENGINES[self.model.engine as usize].0;
         let (size, glass) = (if self.model.compact { "Compact" } else { "Touch" }, self.model.glass);
-        self.rows(c, a, y, &[
+        y = self.rows(c, a, y, &[
             ("Size", Side::Text(size), Act::Set(Set::Compact)),
             ("Frosted glass", Side::Switch(glass), Act::Set(Set::Glass)),
             ("Search with", Side::Text(engine), Act::Set(Set::Engine)),
             ("Toolbar buttons", Side::More(&shown), Act::Page(1)),
             ("Start page", Side::More(WALLS[self.model.wall as usize].0), Act::Page(2)),
             ("Swipes and keys", Side::More(""), Act::Page(3)),
-        ], k)
+        ], k);
+        self.skip_row(c, a, y, k)
+    }
+
+    /// The switch for YouTube's ads, and what to know before it is turned on.
+    fn skip_row(&mut self, c: &mut Canvas, a: Rect, y: i32, k: &Colors) -> i32 {
+        let on = self.model.skip_ads;
+        let mut y = self.rows(c, a, y, &[("Skip YouTube's video ads", Side::Switch(on), Act::Set(Set::SkipAds))], k) - self.s(8);
+        for l in c.fonts.wrap("Off unless you turn it on: YouTube's terms may not allow it.", self.s(19), false, a.w - self.s(12)) {
+            c.text(a.x + self.s(4), y, &l, self.s(19), false, k.dim);
+            y += self.s(27);
+        }
+        y + self.s(10)
     }
 
     fn buttons_page(&mut self, c: &mut Canvas, a: Rect, k: &Colors) -> i32 {
@@ -237,6 +249,9 @@ impl Ui {
         if s.level > 0 {
             let (count, tell) = (format!("{n} blocked on this page"), self.model.tell);
             y = self.rows(c, a, y, &[(&count, Side::More(""), Act::Blocked(true)), ("Pop up what is blocked", Side::Switch(tell), Act::Set(Set::Tell))], k);
+            if model::is_youtube(&url) {
+                y = self.skip_row(c, a, y, k);
+            }
         }
         y = self.rows(c, a, y, &[("Scripts", Side::Switch(s.scripts), Act::Set(Set::Scripts)), ("Secure pages only", Side::Switch(s.secure), Act::Set(Set::Secure))], k);
         // Text size with its own minus and plus.

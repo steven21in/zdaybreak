@@ -97,6 +97,9 @@ pub struct Model {
     pub swipe: bool,
     /// Show what was blocked on a page in a small pop-up.
     pub tell: bool,
+    /// Skip the ads in YouTube's videos. Off until the person turns it on: YouTube's terms
+    /// may not allow it.
+    pub skip_ads: bool,
     /// Passwords: offer to save them, lock them when the browser closes, and sites not to
     /// ask for (as "https://host").
     pub offer_keys: bool,
@@ -134,6 +137,7 @@ impl Default for Model {
             engine: 0,
             swipe: true,
             tell: true,
+            skip_ads: false,
             offer_keys: true,
             lock_keys: false,
             never_keys: Vec::new(),
@@ -155,6 +159,10 @@ pub fn host(url: &str) -> &str {
     let h = url.split_once("://").map_or(url, |(_, r)| r);
     let h = h.split(['/', '?', '#']).next().unwrap_or(h);
     h.strip_prefix("www.").unwrap_or(h)
+}
+
+pub fn is_youtube(url: &str) -> bool {
+    ["youtube.com", "youtube-nocookie.com"].iter().any(|y| host(url).strip_suffix(y).is_some_and(|r| r.is_empty() || r.ends_with('.')))
 }
 
 pub fn title_of(url: &str) -> String {
@@ -400,6 +408,7 @@ impl Model {
             ("engine", self.engine),
             ("swipe", self.swipe as u8),
             ("tell", self.tell as u8),
+            ("skip-youtube-ads", self.skip_ads as u8),
             ("offer-keys", self.offer_keys as u8),
             ("lock-keys", self.lock_keys as u8),
             ("buttons", self.buttons),
@@ -449,6 +458,7 @@ impl Model {
                 "engine" => m.engine = n % ENGINES.len() as u8,
                 "swipe" => m.swipe = n != 0,
                 "tell" => m.tell = n != 0,
+                "skip-youtube-ads" => m.skip_ads = n != 0,
                 "offer-keys" => m.offer_keys = n != 0,
                 "lock-keys" => m.lock_keys = n != 0,
                 "never-keys" => m.never_keys.push(v.to_string()),
@@ -537,6 +547,7 @@ mod tests {
         let mut m = Model::default();
         m.layout = Layout::Side;
         m.tell = false;
+        m.skip_ads = true;
         m.open("https://a.org/x=1");
         m.tab_mut().pinned = true;
         m.open("https://gone.org/");
@@ -545,6 +556,7 @@ mod tests {
         let n = Model::load(&m.save());
         assert_eq!(n.layout, Layout::Side);
         assert!(!n.tell && Model::load("LZBROWSER1\n").tell);
+        assert!(n.skip_ads && !Model::load("LZBROWSER1\n").skip_ads && !Model::default().skip_ads);
         assert_eq!(n.tabs.len(), 2);
         assert!(n.tabs[1].pinned && n.tabs[1].url() == "https://a.org/x=1");
         assert_eq!(n.site("https://a.org/y").zoom, 130);
